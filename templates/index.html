@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Text Summarizer</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📝 AI Text Summarizer</h1>
+            <p>Powered by Facebook BART Large CNN</p>
+        </div>
+
+        <div class="card">
+            <div class="controls">
+                <div class="control-group">
+                    <label>Max Summary Length: <span id="maxVal">150</span> words</label>
+                    <input type="range" id="maxLength" min="50" max="300" value="150"
+                           oninput="document.getElementById('maxVal').textContent = this.value">
+                </div>
+                <div class="control-group">
+                    <label>Min Summary Length: <span id="minVal">40</span> words</label>
+                    <input type="range" id="minLength" min="10" max="100" value="40"
+                           oninput="document.getElementById('minVal').textContent = this.value">
+                </div>
+            </div>
+
+            <div class="input-section">
+                <div class="section-header">
+                    <label>📄 Input Text</label>
+                    <span id="wordCount">0 words</span>
+                </div>
+                <textarea id="inputText" 
+                    placeholder="Paste your article or long text here..."></textarea>
+                <div class="btn-group">
+                    <button class="btn btn-primary" onclick="summarize()">✨ Summarize</button>
+                    <button class="btn btn-secondary" onclick="clearAll()">🗑️ Clear</button>
+                    <button class="btn btn-secondary" onclick="loadSample()">📋 Load Sample</button>
+                </div>
+            </div>
+
+            <div id="loading" class="loading hidden">
+                <div class="spinner"></div>
+                <p>Summarizing... please wait</p>
+            </div>
+
+            <div id="outputSection" class="output-section hidden">
+                <div class="section-header">
+                    <label>✅ Summary</label>
+                    <button class="copy-btn" onclick="copySummary()">📋 Copy</button>
+                </div>
+                <div id="summaryOutput" class="summary-box"></div>
+                <div class="stats">
+                    <div class="stat-card">
+                        <span class="stat-number" id="originalWords">0</span>
+                        <span class="stat-label">Original Words</span>
+                    </div>
+                    <div class="stat-card">
+                        <span class="stat-number" id="summaryWords">0</span>
+                        <span class="stat-label">Summary Words</span>
+                    </div>
+                    <div class="stat-card highlight">
+                        <span class="stat-number" id="reduction">0%</span>
+                        <span class="stat-label">Reduction</span>
+                    </div>
+                </div>
+            </div>
+
+            <div id="errorBox" class="error-box hidden"></div>
+        </div>
+    </div>
+
+    <script>
+        const sampleText = `Artificial intelligence (AI) is transforming the world in profound ways. From healthcare to finance, AI systems are being deployed to solve complex problems that were once thought to be exclusively within the domain of human intelligence. In healthcare, AI algorithms can now detect diseases like cancer from medical images with accuracy that rivals or even surpasses human doctors. In finance, AI systems are used to detect fraud, manage risk, and make investment decisions. Self-driving cars, powered by AI, promise to revolutionize transportation by reducing accidents caused by human error. Natural language processing, a branch of AI, has enabled the development of sophisticated chatbots and virtual assistants like Siri, Alexa, and ChatGPT that can understand and respond to human language. Despite these advances, AI also raises important ethical questions about privacy, job displacement, and the concentration of power in the hands of a few large technology companies. As AI continues to advance, it will be crucial for society to develop appropriate regulations and ethical frameworks to ensure that AI benefits everyone and not just a privileged few.`;
+
+        // Update word count on any input
+        document.getElementById('inputText').addEventListener('input', updateWordCount);
+
+        function updateWordCount() {
+            const text = document.getElementById('inputText').value;
+            const words = text.trim() ? text.trim().split(/\s+/).length : 0;
+            document.getElementById('wordCount').textContent = words + ' words';
+        }
+
+        function loadSample() {
+            document.getElementById('inputText').value = sampleText;
+            updateWordCount();
+        }
+
+        function clearAll() {
+            document.getElementById('inputText').value = '';
+            updateWordCount();
+            document.getElementById('outputSection').classList.add('hidden');
+            document.getElementById('errorBox').classList.add('hidden');
+        }
+
+        async function summarize() {
+            const text = document.getElementById('inputText').value.trim();
+            const maxLength = document.getElementById('maxLength').value;
+            const minLength = document.getElementById('minLength').value;
+
+            if (!text) {
+                showError('Please enter some text to summarize.');
+                return;
+            }
+
+            document.getElementById('loading').classList.remove('hidden');
+            document.getElementById('outputSection').classList.add('hidden');
+            document.getElementById('errorBox').classList.add('hidden');
+
+            try {
+                const response = await fetch('/summarize', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ 
+                        text: text, 
+                        max_length: maxLength, 
+                        min_length: minLength 
+                    })
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    showError(data.error || 'Something went wrong.');
+                    return;
+                }
+
+                document.getElementById('summaryOutput').textContent = data.summary;
+                document.getElementById('originalWords').textContent = data.original_words;
+                document.getElementById('summaryWords').textContent = data.summary_words;
+                document.getElementById('reduction').textContent = data.reduction + '%';
+                document.getElementById('outputSection').classList.remove('hidden');
+
+            } catch (err) {
+                showError('Server error: ' + err.message);
+            } finally {
+                document.getElementById('loading').classList.add('hidden');
+            }
+        }
+
+        function showError(msg) {
+            const box = document.getElementById('errorBox');
+            box.textContent = '❌ ' + msg;
+            box.classList.remove('hidden');
+            document.getElementById('loading').classList.add('hidden');
+        }
+
+        function copySummary() {
+            const text = document.getElementById('summaryOutput').textContent;
+            navigator.clipboard.writeText(text).then(() => {
+                alert('Summary copied to clipboard!');
+            });
+        }
+    </script>
+</body>
+</html>
